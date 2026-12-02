@@ -321,10 +321,23 @@ class ExpoCameraView(
         }
 
         override fun onError(exception: ImageCaptureException) {
-          promise.reject(CameraExceptions.ImageCaptureFailed())
+          promise.reject(CameraExceptions.ImageCaptureFailed(describeCaptureError(exception)))
         }
       }
     )
+  }
+
+  private fun describeCaptureError(exception: ImageCaptureException): String {
+    val code = when (exception.imageCaptureError) {
+      ImageCapture.ERROR_FILE_IO -> "ERROR_FILE_IO"
+      ImageCapture.ERROR_CAPTURE_FAILED -> "ERROR_CAPTURE_FAILED"
+      ImageCapture.ERROR_CAMERA_CLOSED -> "ERROR_CAMERA_CLOSED"
+      ImageCapture.ERROR_INVALID_CAMERA -> "ERROR_INVALID_CAMERA"
+      ImageCapture.ERROR_UNKNOWN -> "ERROR_UNKNOWN"
+      else -> "error ${exception.imageCaptureError}"
+    }
+    val cause = exception.cause?.let { " (${it.javaClass.simpleName})" } ?: ""
+    return "$code: ${exception.message}$cause"
   }
 
   fun setCameraFlashMode(mode: FlashMode) {

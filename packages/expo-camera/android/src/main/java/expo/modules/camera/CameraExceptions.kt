@@ -3,7 +3,13 @@ package expo.modules.camera
 import expo.modules.kotlin.exception.CodedException
 
 class CameraExceptions {
-  class ImageCaptureFailed : CodedException(message = "Failed to capture image")
+  class ImageCaptureFailed(reason: String? = null) : CodedException(
+    message = if (reason == null) {
+      "Failed to capture image"
+    } else {
+      "Failed to capture image: $reason"
+    }
+  )
 
   class VideoRecordingFailed(cause: String?) : CodedException("Video recording failed: $cause")
 

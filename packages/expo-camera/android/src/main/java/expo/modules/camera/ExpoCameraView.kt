@@ -33,6 +33,7 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.MirrorMode
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
 import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
@@ -126,6 +127,11 @@ class ExpoCameraView(
   private var activeRecording: Recording? = null
 
   private var cameraProvider: ProcessCameraProvider? = null
+
+  // The camera provider is shared by every view in the process. A new view can bind before the
+  // view it replaces is cleaned up, so a view must unbind only its own use cases.
+  private var boundUseCases: List<UseCase> = emptyList()
+
   private var imageCaptureUseCase: ImageCapture? = null
   private var imageAnalysisUseCase: ImageAnalysis? = null
   private var barcodeAnalyzer: BarcodeAnalyzer? = null
@@ -553,6 +559,7 @@ class ExpoCameraView(
 
     cameraProvider.unbindAll()
     camera = cameraProvider.bindToLifecycle(currentActivity, cameraSelector, useCases)
+    boundUseCases = useCases.useCases
     camera?.let {
       observeCameraState(it.cameraInfo)
     }
@@ -717,7 +724,15 @@ class ExpoCameraView(
 
   fun pausePreview() {
     previewPaused = true
-    cameraProvider?.unbindAll()
+    unbindOwnUseCases()
+  }
+
+  private fun unbindOwnUseCases() {
+    val useCases = boundUseCases
+    boundUseCases = emptyList()
+    if (useCases.isNotEmpty()) {
+      cameraProvider?.unbind(*useCases.toTypedArray())
+    }
   }
 
   fun setShouldScanBarcodes(shouldScanBarcodes: Boolean) {
@@ -897,7 +912,7 @@ class ExpoCameraView(
   fun cleanupCamera() {
     orientationEventListener.disable()
     cancelCoroutineScope()
-    cameraProvider?.unbindAll()
+    unbindOwnUseCases()
     releaseBarcodeAnalyzer()
     glSurfaceTexture?.release()
   }
